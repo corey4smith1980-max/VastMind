@@ -6,9 +6,13 @@
     "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
     "build": "pnpm run typecheck && pnpm -r --if-present run build",
     "typecheck:libs": "tsc --build",
-    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
+    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
+    "lint": "node scripts/lint.mjs",
+    "build:services": "pnpm --filter @workspace/api-server run build && pnpm --filter @workspace/neura-connect run build && pnpm --filter @workspace/gateway run build && pnpm --filter @workspace/social-chat run test:server",
+    "test": "pnpm -r --filter \"./artifacts/**\" --filter \"./lib/db\" --filter \"./lib/mail-crypto\" --if-present run test"
   },
   "private": true,
+  "packageManager": "pnpm@10.33.4",
   "dependencies": {
     "@replit/connectors-sdk": "^0.4.3"
   },

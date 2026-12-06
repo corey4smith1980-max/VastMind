@@ -16,6 +16,19 @@ const { assertSafePath, httpError, serveStaticFile } = require('./static-files')
 
 const STATIC_ROOT = path.resolve(__dirname, '..', 'static-build');
 const TEMPLATE_PATH = path.resolve(__dirname, 'templates', 'landing-page.html');
+const BRAND_ROOT = path.resolve(__dirname, 'brand');
+const BRAND_FILES = {
+  '/favicon.svg': 'image/svg+xml',
+  '/favicon-32.png': 'image/png',
+  '/icon.png': 'image/png',
+  '/icon@2x.png': 'image/png',
+  '/wordmark.png': 'image/png',
+  '/wordmark@2x.png': 'image/png',
+  '/apple-touch-icon.png': 'image/png',
+  '/og.png': 'image/png',
+  '/Outfit-Bold.ttf': 'font/ttf',
+  '/Outfit-ExtraBold.ttf': 'font/ttf',
+};
 const basePath = (process.env.BASE_PATH || '/').replace(/\/+$/, '');
 
 const MIME_TYPES = {
@@ -80,6 +93,7 @@ function serveLandingPage(req, res, landingPageTemplate, appName, mount, origin)
 
   const html = landingPageTemplate
     .replace(/BASE_URL_PLACEHOLDER/g, escapeHtml(baseUrl))
+    .replace(/ASSET_PREFIX_PLACEHOLDER/g, escapeHtml(mount || ''))
     .replace(/EXPS_URL_ATTRIBUTE_PLACEHOLDER/g, escapeHtml(expsUrl))
     .replace(/EXPS_URL_JSON_PLACEHOLDER/g, toScriptString(expsUrl))
     .replace(/APP_NAME_PLACEHOLDER/g, escapeHtml(appName));
@@ -167,9 +181,24 @@ function createAppServer({ staticRoot = STATIC_ROOT, templatePath = TEMPLATE_PAT
       const origin = requestOrigin(req);
       let pathname = requestPath(req);
       if (req.method !== 'GET' && req.method !== 'HEAD') throw httpError(405);
+      if (pathname === '/healthz') {
+        const body = JSON.stringify({ status: 'ok' });
+        res.writeHead(200, {
+          'content-type': 'application/json; charset=utf-8',
+          'content-length': Buffer.byteLength(body),
+          'cache-control': 'no-store',
+        });
+        res.end(req.method === 'HEAD' ? undefined : body);
+        return;
+      }
       if (mount) {
         if (pathname !== mount && !pathname.startsWith(`${mount}/`)) throw httpError(404);
         pathname = pathname.slice(mount.length) || '/';
+      }
+      if (BRAND_FILES[pathname]) {
+        return await serveStaticFile(BRAND_ROOT, pathname, req, res, BRAND_FILES[pathname], {
+          'cache-control': 'public, max-age=86400',
+        });
       }
       if (pathname === '/' || pathname === '/manifest') {
         const platform = req.headers['expo-platform'];
@@ -189,7 +218,7 @@ function createAppServer({ staticRoot = STATIC_ROOT, templatePath = TEMPLATE_PAT
 if (require.main === module) {
   const port = parseInt(process.env.PORT || '3000', 10);
   const server = createAppServer();
-  server.listen(port, '0.0.0.0', () => {
+  server.listen(port, process.env.LISTEN_HOST || '::', () => {
     process.stdout.write(`Serving static Expo build on port ${port}\n`);
   });
   for (const signal of ['SIGINT', 'SIGTERM']) {

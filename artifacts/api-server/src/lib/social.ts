@@ -1,5 +1,6 @@
 import { pool } from "@workspace/db";
 import { clerkClient } from "@clerk/express";
+import { clerkEnabled } from "./clerk-flag";
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 
@@ -8,7 +9,11 @@ export type Query = (sql: string, values?: any[]) => Promise<Row[]>;
 export const query: Query = async (sql, values = []) => (await pool.query(sql, values)).rows;
 export const uuid = randomUUID;
 export class HttpError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  retryAfter?: number;
+  constructor(public status: number, message: string, retryAfter?: number) {
+    super(message);
+    this.retryAfter = retryAfter;
+  }
 }
 export function assert(value: unknown, status = 404, message = "Not found"): asserts value {
   if (!value) throw new HttpError(status, message);
@@ -26,6 +31,7 @@ export async function transaction<T>(fn: (q: Query) => Promise<T>): Promise<T> {
 export async function provision(userId: string) {
   let [user] = await query("SELECT * FROM users WHERE id=$1", [userId]);
   if (!user) {
+    if (!clerkEnabled()) throw new HttpError(401, "Sign in to continue.");
     const identity = await clerkClient.users.getUser(userId);
     await query(`INSERT INTO users (id,name,username,email,avatar_url) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`,
       [userId, [identity.firstName,identity.lastName].filter(Boolean).join(" ") || identity.username || "Member",null,

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth, useClerk, useSession } from '@clerk/expo';
+import { clerkEnabled } from '@/lib/clerk-flag';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
 import * as Crypto from 'expo-crypto';
@@ -49,12 +50,18 @@ function httpStatus(error: unknown): number | undefined {
   return undefined;
 }
 
+type LegacyClerk = {
+  isSignedIn: boolean;
+  clerkUserId: string | null | undefined;
+  getToken: () => Promise<string | null>;
+  clerkSignOut: () => Promise<void>;
+  pendingTask: boolean;
+};
+
 /** Shared auth state: new mobile sign-ins use the same passkeys and recovery
- * phrase as web, while existing Clerk sessions remain usable during migration. */
-export function AuthGate({ children }: { children: React.ReactNode }) {
-  const { isSignedIn, getToken, userId: clerkUserId } = useAuth();
-  const { session } = useSession();
-  const { signOut: clerkSignOut } = useClerk();
+ * phrase as web. Legacy Clerk sessions stay usable only when CLERK_ENABLED is on. */
+function AuthGateBody({ children, legacy }: { children: React.ReactNode; legacy: LegacyClerk }) {
+  const { isSignedIn, clerkUserId, getToken, clerkSignOut, pendingTask } = legacy;
   const colors = useColors();
   const client = useQueryClient();
   const exchange = useExchangeMobileSession();
@@ -246,7 +253,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       <Text accessibilityLabel="Checking your secure VastMind sign-in" style={{ color: colors.mutedForeground, textAlign: 'center' }}>Checking your secure VastMind sign-in…</Text>
     </View>;
   }
-  if (!mobileSession && session?.currentTask) {
+  if (!mobileSession && pendingTask) {
     return <View style={{ flex: 1, padding: 32, justifyContent: 'center', backgroundColor: colors.background }}>
       <Text style={{ color: colors.foreground }}>Complete account setup in the web app, then sign in here.</Text>
       <Pressable onPress={() => void clerkSignOut()}><Text style={{ color: colors.primary, paddingVertical: 20 }}>Sign out and try again</Text></Pressable>
@@ -263,6 +270,32 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   />;
 
   return <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>;
+}
+
+function ClerkAuthGate({ children }: { children: React.ReactNode }) {
+  const { isSignedIn, getToken, userId } = useAuth();
+  const { session } = useSession();
+  const { signOut } = useClerk();
+  return <AuthGateBody legacy={{
+    isSignedIn: !!isSignedIn,
+    clerkUserId: userId,
+    getToken,
+    clerkSignOut: () => signOut(),
+    pendingTask: !!session?.currentTask,
+  }}>{children}</AuthGateBody>;
+}
+
+const vastMindOnly: LegacyClerk = {
+  isSignedIn: false,
+  clerkUserId: null,
+  getToken: async () => null,
+  clerkSignOut: async () => {},
+  pendingTask: false,
+};
+
+export function AuthGate({ children }: { children: React.ReactNode }) {
+  if (!clerkEnabled()) return <AuthGateBody legacy={vastMindOnly}>{children}</AuthGateBody>;
+  return <ClerkAuthGate>{children}</ClerkAuthGate>;
 }
 
 function AuthForm({
@@ -353,8 +386,7 @@ function AuthForm({
     contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, paddingTop: insets.top + 32, paddingBottom: insets.bottom + 32, gap: 16 }}
     style={{ backgroundColor: colors.background }}
   >
-    <AppBrand size={44} fontSize={29} />
-    <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase' }}>All your socials · One mind</Text>
+    <AppBrand size={56} fontSize={32} tagline />
     <Text style={{ color: colors.foreground, fontSize: 25, fontWeight: '700' }}>Sign in to VastMind</Text>
     <Text style={{ color: colors.mutedForeground, lineHeight: 22 }}>Use your password on a trusted device. To add another device while this account is active elsewhere, scan its QR from a signed-in device and verify your password here.</Text>
     {trustedDevice ? <>

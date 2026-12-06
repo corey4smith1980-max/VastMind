@@ -8,6 +8,7 @@ import { useCreateMobileSessionTicket } from "@workspace/api-client-react";
 import { AuthFrame } from "@/components/auth-frame";
 import { AccessCard, ErrorNote, PasskeySignIn, RecoveryFlow, SignupFlow } from "@/components/vastmind-access";
 import { basePath } from "@/lib/base";
+import { clerkEnabled } from "@/lib/clerk-flag";
 
 type MobileAuthMode = "signin" | "signup" | "recover" | "legacy" | "migrate";
 
@@ -92,13 +93,13 @@ function MobileAuthContent() {
       return <AuthFrame quote="Keep your account and move to VastMind sign-in.">
         <div className="w-full max-w-md rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
           <p className="mb-4 text-sm text-muted-foreground">Sign in to your existing account, then add a passkey and recovery phrase. Your profile and social data stay with the same account.</p>
-          <SignIn
+          {clerkEnabled() ? <SignIn
             routing="path"
-            path={`${basePath}/mobile-auth`}
-            signUpUrl={`${basePath}/sign-up?migrate=1`}
+            path={`${basePath}/mobile-auth/`}
+            signUpUrl={`${basePath}/sign-up/?migrate=1`}
             forceRedirectUrl={migrateUrl}
             fallbackRedirectUrl={migrateUrl}
-          />
+          /> : <p className="text-sm text-muted-foreground">Older account sign-in is turned off. Continue with a passkey or recovery phrase. Your VastMind account stays available.</p>}
         </div>
       </AuthFrame>;
     }

@@ -11,18 +11,17 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { RealtimeProvider } from "@/lib/realtime";
 import { basePath, stripBase } from "@/lib/base";
 import { VastMindAuthProvider, useAuth } from "@/lib/vastmind-auth";
+import { clerkEnabled } from "@/lib/clerk-flag";
 
-// REQUIRED — resolves the key from window.location.hostname so the same build
-// serves multiple Clerk custom domains.
-const clerkPubKey = publishableKeyFromHost(
-  window.location.hostname,
-  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
-);
+// Production sets NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY at build time.
+// Host lookup remains only for Replit domains that embed a managed key.
+const configuredClerkKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() ?? "";
+const clerkPubKey = configuredClerkKey || publishableKeyFromHost(window.location.hostname, "") || "";
 
 // REQUIRED — empty in dev (Clerk hits dev FAPI directly), auto-set in prod.
 const clerkProxyUrl = process.env.NEXT_PUBLIC_CLERK_PROXY_URL;
 
-if (!clerkPubKey) {
+if (clerkEnabled() && !clerkPubKey) {
   throw new Error("Missing Clerk publishable key");
 }
 
@@ -33,7 +32,7 @@ const clerkAppearance = {
   options: {
     logoPlacement: "inside" as const,
     logoLinkUrl: basePath || "/",
-    logoImageUrl: `${window.location.origin}${basePath}/vastmind-wordmark.png`,
+    logoImageUrl: `${window.location.origin}${basePath}/vastmind-mark.png`,
   },
   variables: {
     colorPrimary: "#2563eb",
@@ -63,7 +62,7 @@ const clerkAppearance = {
     formFieldSuccessText: "text-[#1f7a4a]",
     alertText: "text-[#15182f]",
     logoBox: "h-12 justify-center",
-    logoImage: "h-12 w-12",
+    logoImage: "h-14 w-14 object-contain",
     socialButtonsBlockButton: "bg-white border border-[#e0e5f2] hover:bg-[#eef1ff]",
     formButtonPrimary: "bg-[#2563eb] hover:bg-[#1748be] text-white shadow-none",
     formFieldInput: "bg-white border-[#d8deed] text-[#15182f]",
@@ -111,14 +110,29 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     () => new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, retry: 1, refetchOnWindowFocus: true } } }),
   );
 
+  if (!clerkEnabled()) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <VastMindAuthProvider>
+          <ThemeProvider attribute="class" defaultTheme="light" enableSystem storageKey="ncc-theme">
+            <TooltipProvider delayDuration={250}>
+              <RealtimeProvider>{children}</RealtimeProvider>
+              <Toaster />
+            </TooltipProvider>
+          </ThemeProvider>
+        </VastMindAuthProvider>
+      </QueryClientProvider>
+    );
+  }
+
   return (
     <ClerkProvider
       telemetry={{ disabled: true }}
       publishableKey={clerkPubKey}
       proxyUrl={clerkProxyUrl}
       appearance={clerkAppearance}
-      signInUrl={`${basePath}/sign-in`}
-      signUpUrl={`${basePath}/sign-up`}
+      signInUrl={`${basePath}/sign-in/`}
+      signUpUrl={`${basePath}/sign-up/`}
       localization={{
         signIn: { start: { title: "Pick up the line", subtitle: "Sign in to your chats, circles and channels" } },
         signUp: { start: { title: "Join VastMind", subtitle: "Your people, on one line — free to start" } },
