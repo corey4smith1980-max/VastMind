@@ -46,8 +46,8 @@ export default function InvitePage() {
           </>
         ) : (
           <div className="mt-7 grid gap-2">
-            <Button asChild size="lg" className="rounded-full"><Link href={`/sign-in?redirect_url=${back}`}>Sign in to join</Link></Button>
-            <Button asChild size="lg" variant="outline" className="rounded-full"><Link href={`/sign-up?redirect_url=${back}`}>Create an account</Link></Button>
+            <Button asChild size="lg" className="rounded-full"><Link href={`/sign-in/?redirect_url=${back}`}>Sign in to join</Link></Button>
+            <Button asChild size="lg" variant="outline" className="rounded-full"><Link href={`/sign-up/?redirect_url=${back}`}>Create an account</Link></Button>
           </div>
         )}
       </div>

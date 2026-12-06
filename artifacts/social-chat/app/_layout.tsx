@@ -22,6 +22,7 @@ import { AuthGate } from '@/components/AuthGate';
 import { UsernameSetupGate } from '@/components/UsernameSetupGate';
 import { MobileRealtimeProvider } from '@/state/Realtime';
 import { Platform, Text } from 'react-native';
+import { clerkEnabled } from '@/lib/clerk-flag';
 
 const domain = process.env.EXPO_PUBLIC_DOMAIN;
 if (domain) setBaseUrl(`https://${domain}`);
@@ -64,21 +65,26 @@ export default function RootLayout() {
   }, [fontsLoaded, fontError]);
 
   if (!fontsLoaded && !fontError && Platform.OS !== 'web') return null;
-  if (!publishableKey || !domain) return <Text>Missing authentication or API configuration. Set EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY and EXPO_PUBLIC_DOMAIN, then rebuild.</Text>;
+  if (!domain) return <Text>Missing API configuration. Set EXPO_PUBLIC_DOMAIN, then rebuild.</Text>;
+  if (clerkEnabled() && !publishableKey) return <Text>Missing authentication configuration. Set EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY, then rebuild.</Text>;
+
+  const app = (
+    <GestureHandlerRootView>
+      <KeyboardProvider>
+        <AuthGate><UsernameSetupGate><MobileRealtimeProvider><AppStoreProvider>
+          <RootLayoutNav />
+        </AppStoreProvider></MobileRealtimeProvider></UsernameSetupGate></AuthGate>
+      </KeyboardProvider>
+    </GestureHandlerRootView>
+  );
 
   return (
     <SafeAreaProvider>
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
-          <ClerkProvider publishableKey={publishableKey} proxyUrl={proxyUrl} tokenCache={tokenCache} telemetry={{ disabled: true }}>
-          <GestureHandlerRootView>
-            <KeyboardProvider>
-              <AuthGate><UsernameSetupGate><MobileRealtimeProvider><AppStoreProvider>
-                <RootLayoutNav />
-              </AppStoreProvider></MobileRealtimeProvider></UsernameSetupGate></AuthGate>
-            </KeyboardProvider>
-          </GestureHandlerRootView>
-          </ClerkProvider>
+          {clerkEnabled() && publishableKey
+            ? <ClerkProvider publishableKey={publishableKey} proxyUrl={proxyUrl} tokenCache={tokenCache} telemetry={{ disabled: true }}>{app}</ClerkProvider>
+            : app}
         </QueryClientProvider>
       </ErrorBoundary>
     </SafeAreaProvider>

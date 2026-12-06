@@ -52,3 +52,8 @@ Thumbs.db
 .cache/
 .local/
 .next
+
+# Local secrets. Examples live in .env.example and never contain real values.
+.env
+.env.*
+!.env.example

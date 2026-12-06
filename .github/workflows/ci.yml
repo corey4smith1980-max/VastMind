@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+      VASTMIND_AUTH_URL: https://vastmind-gateway-production.up.railway.app
+      VASTMIND_AUTH_SECRET: ci-only-placeholder-secret-32-characters
+      CLERK_ENABLED: "false"
+      NEXT_PUBLIC_CLERK_ENABLED: "false"
+      NEXT_PUBLIC_APP_ORIGIN: https://vastmind-gateway-production.up.railway.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm run typecheck
+      - name: Lint
+        run: pnpm run lint
+      - name: Build services
+        run: pnpm run build:services
+      - name: Migrate
+        run: pnpm --filter @workspace/db run migrate
+      - name: Test
+        run: pnpm run test

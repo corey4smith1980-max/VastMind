@@ -56,8 +56,8 @@ export function Landing() {
             <a href="#privacy" className="hover:text-foreground">Privacy</a>
           </nav>
           <div className="flex items-center gap-2">
-            <Button asChild variant="ghost" className="rounded-full"><Link href="/sign-in" data-testid="link-sign-in">Sign in</Link></Button>
-            <Button asChild className="rounded-full"><Link href="/sign-up" data-testid="link-sign-up">Get started</Link></Button>
+            <Button asChild variant="ghost" className="rounded-full"><Link href="/sign-in/" data-testid="link-sign-in">Sign in</Link></Button>
+            <Button asChild className="rounded-full"><Link href="/sign-up/" data-testid="link-sign-up">Get started</Link></Button>
           </div>
         </div>
       </header>
@@ -81,8 +81,8 @@ export function Landing() {
             Chat <span className="text-[#08cfe9]">•</span> Connect <span className="text-[#3568ff]">•</span> Manage <span className="text-[#823cff]">•</span> Grow
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Button asChild size="lg" className="h-12 rounded-full px-7 text-base"><Link href="/sign-up">Create your VastMind ID <ArrowRight className="ml-1 h-4 w-4" /></Link></Button>
-            <Button asChild size="lg" variant="outline" className="h-12 rounded-full px-7 text-base"><Link href="/sign-in">Sign in</Link></Button>
+            <Button asChild size="lg" className="h-12 rounded-full px-7 text-base"><Link href="/sign-up/">Create your VastMind ID <ArrowRight className="ml-1 h-4 w-4" /></Link></Button>
+            <Button asChild size="lg" variant="outline" className="h-12 rounded-full px-7 text-base"><Link href="/sign-in/">Sign in</Link></Button>
           </div>
         </div>
         <div className="rise relative" style={{ animationDelay: "120ms" }}>
@@ -185,7 +185,7 @@ export function Landing() {
               <h3 className="font-display mt-3 max-w-2xl text-3xl font-bold sm:text-4xl">Share a moment. Find your next favorite shop.</h3>
               <p className="mt-4 max-w-2xl text-sm leading-6 text-white/70">Post updates, photos and polls for people you follow, then explore products from independent sellers.</p>
             </div>
-            <Button asChild size="lg" className="h-12 rounded-full px-7 text-base"><Link href="/sign-up">Join VastMind <ArrowRight className="ml-1 h-4 w-4" /></Link></Button>
+            <Button asChild size="lg" className="h-12 rounded-full px-7 text-base"><Link href="/sign-up/">Join VastMind <ArrowRight className="ml-1 h-4 w-4" /></Link></Button>
           </div>
         </div>
       </section>
@@ -193,7 +193,7 @@ export function Landing() {
       {/* ---------- Final CTA ---------- */}
       <section className="bg-[hsl(var(--ink))] px-5 py-24 text-center text-[#f4ece0]">
         <h2 className="font-display mx-auto max-w-3xl text-5xl font-extrabold leading-[0.95] sm:text-7xl">All your socials.<br /><span className="brand-gradient-text">One VastMind.</span></h2>
-        <Button asChild size="lg" className="mt-10 h-12 rounded-full px-8 text-base"><Link href="/sign-up">Create your VastMind ID</Link></Button>
+        <Button asChild size="lg" className="mt-10 h-12 rounded-full px-8 text-base"><Link href="/sign-up/">Create your VastMind ID</Link></Button>
       </section>
       <footer className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-8 text-sm text-muted-foreground sm:flex-row">
         <span className="flex items-center gap-2"><BrandMark className="h-7 w-7" /><Wordmark wordmarkClassName="h-6" /></span>

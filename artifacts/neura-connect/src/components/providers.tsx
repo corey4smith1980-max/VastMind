@@ -11,6 +11,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { RealtimeProvider } from "@/lib/realtime";
 import { basePath, stripBase } from "@/lib/base";
 import { VastMindAuthProvider, useAuth } from "@/lib/vastmind-auth";
+import { clerkEnabled } from "@/lib/clerk-flag";
 
 // Production sets NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY at build time.
 // Host lookup remains only for Replit domains that embed a managed key.
@@ -20,7 +21,7 @@ const clerkPubKey = configuredClerkKey || publishableKeyFromHost(window.location
 // REQUIRED — empty in dev (Clerk hits dev FAPI directly), auto-set in prod.
 const clerkProxyUrl = process.env.NEXT_PUBLIC_CLERK_PROXY_URL;
 
-if (!clerkPubKey) {
+if (clerkEnabled() && !clerkPubKey) {
   throw new Error("Missing Clerk publishable key");
 }
 
@@ -109,14 +110,29 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     () => new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, retry: 1, refetchOnWindowFocus: true } } }),
   );
 
+  if (!clerkEnabled()) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <VastMindAuthProvider>
+          <ThemeProvider attribute="class" defaultTheme="light" enableSystem storageKey="ncc-theme">
+            <TooltipProvider delayDuration={250}>
+              <RealtimeProvider>{children}</RealtimeProvider>
+              <Toaster />
+            </TooltipProvider>
+          </ThemeProvider>
+        </VastMindAuthProvider>
+      </QueryClientProvider>
+    );
+  }
+
   return (
     <ClerkProvider
       telemetry={{ disabled: true }}
       publishableKey={clerkPubKey}
       proxyUrl={clerkProxyUrl}
       appearance={clerkAppearance}
-      signInUrl={`${basePath}/sign-in`}
-      signUpUrl={`${basePath}/sign-up`}
+      signInUrl={`${basePath}/sign-in/`}
+      signUpUrl={`${basePath}/sign-up/`}
       localization={{
         signIn: { start: { title: "Pick up the line", subtitle: "Sign in to your chats, circles and channels" } },
         signUp: { start: { title: "Join VastMind", subtitle: "Your people, on one line — free to start" } },

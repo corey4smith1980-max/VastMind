@@ -12,8 +12,9 @@ import {
   authUser,
   authVerification,
 } from "@workspace/db";
-import { getAuth } from "@clerk/express";
 import type { Request } from "express";
+import { legacyClerkUser } from "./legacy-clerk";
+import { sessionCookieAttributes } from "./session-cookies";
 import { ensureSessionId } from "./login-reservation";
 import { abandonFailedRegistration, finalizePasskeyRegistration } from "./registration-orphans";
 
@@ -75,6 +76,12 @@ export const vastMindAuth = betterAuth({
   },
   trustedOrigins: [canonicalOrigin],
   advanced: {
+    useSecureCookies: sessionCookieAttributes(canonicalOrigin).useSecureCookies,
+    defaultCookieAttributes: {
+      httpOnly: true,
+      secure: sessionCookieAttributes(canonicalOrigin).secure,
+      sameSite: "lax",
+    },
     ipAddress: {
       ipAddressHeaders: ["x-forwarded-for"],
       // The API is only reached through the Railway gateway on the private network.
@@ -267,7 +274,7 @@ export async function authenticatedUserId(req: Request): Promise<string | null> 
   }
   const session = await vastMindAuth.api.getSession({ headers: requestHeaders(req) });
   if (session?.user.id) return session.user.id;
-  return getAuth(req).userId ?? null;
+  return legacyClerkUser(req).userId;
 }
 
 /** Create an opaque, expiring passkey-registration intent. */

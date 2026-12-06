@@ -36,7 +36,7 @@ Suggested names are what the variable references below use. If you rename a serv
 `pnpm --filter @workspace/db run push` is for a local development database only. Production uses the committed files in `lib/db/drizzle`. After a schema change, generate a new migration locally and commit it:
 
 ```bash
-DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/vastmind pnpm --filter @workspace/db run generate
+DATABASE_URL=postgresql://postgres:PASSWORD@127.0.0.1:5432/vastmind pnpm --filter @workspace/db run generate
 ```
 
 Apply it manually against a database with:
@@ -159,8 +159,8 @@ Replace the origin with the gateway domain. Use the bucket credentials from Rail
 
 ```bash
 docker run --rm -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
-DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/vastmind pnpm --filter @workspace/db run migrate
-DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/vastmind \
+DATABASE_URL=postgresql://postgres:PASSWORD@127.0.0.1:5432/vastmind pnpm --filter @workspace/db run migrate
+DATABASE_URL=postgresql://postgres:PASSWORD@127.0.0.1:5432/vastmind \
   VASTMIND_AUTH_URL=http://127.0.0.1:8080 \
   SESSION_SECRET="$(openssl rand -base64 32)" \
   CLERK_PUBLISHABLE_KEY=pk_test_example \

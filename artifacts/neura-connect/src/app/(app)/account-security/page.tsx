@@ -243,7 +243,7 @@ export default function AccountSecurityPage() {
           {provider === "clerk" ? (
             <div className="mt-3 space-y-4">
               <p className="text-sm text-muted-foreground">Your account still uses the legacy sign-in. Set up a passkey and recovery phrase for this same account; your chats and follows stay put.</p>
-              <Button asChild><Link href="/sign-up?migrate=1" data-testid="link-enroll-passkey">Set up a passkey</Link></Button>
+              <Button asChild><Link href="/sign-up/?migrate=1" data-testid="link-enroll-passkey">Set up a passkey</Link></Button>
             </div>
           ) : (
             <div className="mt-3 space-y-4">

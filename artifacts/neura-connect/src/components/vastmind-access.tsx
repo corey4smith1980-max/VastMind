@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth, vastMindAuthClient, identityCall, identityRequest } from "@/lib/vastmind-auth";
 import { basePath } from "@/lib/base";
+import { clerkEnabled } from "@/lib/clerk-flag";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/password";
 import { DeviceLinkLogin } from "@/components/vastmind-access/device-link";
 
@@ -160,13 +161,13 @@ export function PasskeySignIn({
         <button type="button" onClick={onRecover} className="flex items-center justify-between rounded-lg border px-4 py-3 text-left hover:bg-muted/50" data-testid="button-open-recovery">
           <span><span className="font-medium">New device?</span> <span className="text-muted-foreground">Recover with your phrase</span></span><KeyRound className="h-4 w-4 text-muted-foreground" />
         </button>
-        {onLegacy ? <button type="button" onClick={onLegacy} className="flex w-full items-center justify-between rounded-lg border px-4 py-3 text-left hover:bg-muted/50" data-testid="button-legacy-sign-in">
+        {clerkEnabled() && (onLegacy ? <button type="button" onClick={onLegacy} className="flex w-full items-center justify-between rounded-lg border px-4 py-3 text-left hover:bg-muted/50" data-testid="button-legacy-sign-in">
           <span><span className="font-medium">Older account?</span> <span className="text-muted-foreground">Sign in to migrate</span></span><ArrowRight className="h-4 w-4 text-muted-foreground" />
-        </button> : <Link href="/sign-in/legacy" className="flex items-center justify-between rounded-lg border px-4 py-3 hover:bg-muted/50" data-testid="link-legacy-sign-in">
+        </button> : <Link href="/sign-in/legacy/" className="flex items-center justify-between rounded-lg border px-4 py-3 hover:bg-muted/50" data-testid="link-legacy-sign-in">
           <span><span className="font-medium">Older account?</span> <span className="text-muted-foreground">Sign in to migrate</span></span><ArrowRight className="h-4 w-4 text-muted-foreground" />
-        </Link>}
+        </Link>)}
       </div>
-      <p className="text-center text-sm text-muted-foreground">New here? {onSignup ? <button type="button" onClick={onSignup} className="font-medium text-primary hover:underline" data-testid="button-sign-up">Create a VastMind ID</button> : <Link href="/sign-up" className="font-medium text-primary hover:underline" data-testid="link-sign-up">Create a VastMind ID</Link>}</p>
+      <p className="text-center text-sm text-muted-foreground">New here? {onSignup ? <button type="button" onClick={onSignup} className="font-medium text-primary hover:underline" data-testid="button-sign-up">Create a VastMind ID</button> : <Link href="/sign-up/" className="font-medium text-primary hover:underline" data-testid="link-sign-up">Create a VastMind ID</Link>}</p>
       <MigrationNotice />
     </AccessCard>
   );
@@ -374,7 +375,7 @@ export function SignupFlow({
     <AccessCard eyebrow={isClerk ? "Move to passkeys" : "Create"} title={isClerk ? "Keep your account, drop the password." : "Claim your VastMind ID."}
       sub={isClerk ? "Your chats, follows and history stay with the same account. Add a VastMind password and passkey while migration continues." : "Choose your username and a password. Your passkey and recovery phrase protect new devices."}>
       {stepper}
-      {!isClerk && migrate && <p className="text-sm text-muted-foreground">To move an existing account, <Link href="/sign-in/legacy" className="font-medium text-primary hover:underline">sign in to it first</Link>.</p>}
+      {clerkEnabled() && !isClerk && migrate && <p className="text-sm text-muted-foreground">To move an existing account, <Link href="/sign-in/legacy/" className="font-medium text-primary hover:underline">sign in to it first</Link>.</p>}
       <form onSubmit={(e) => { e.preventDefault(); if (detailsValid) toPhrase(); }} className="space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="su-name">Display name</Label>
@@ -426,7 +427,7 @@ export function SignupFlow({
         </div>
         <Button type="submit" className="w-full" disabled={!detailsValid} data-testid="button-continue-details">Continue</Button>
       </form>
-      {!isClerk && <p className="text-center text-sm text-muted-foreground">Already have one? {onSignIn ? <button type="button" onClick={onSignIn} className="font-medium text-primary hover:underline">Sign in</button> : <Link href="/sign-in" className="font-medium text-primary hover:underline">Sign in</Link>}</p>}
+      {!isClerk && <p className="text-center text-sm text-muted-foreground">Already have one? {onSignIn ? <button type="button" onClick={onSignIn} className="font-medium text-primary hover:underline">Sign in</button> : <Link href="/sign-in/" className="font-medium text-primary hover:underline">Sign in</Link>}</p>}
       <MigrationNotice />
     </AccessCard>
   );

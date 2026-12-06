@@ -1,6 +1,7 @@
 import type { Server as HttpServer, IncomingMessage } from "node:http";
 import { Server } from "socket.io";
 import { clerkClient } from "@clerk/express";
+import { clerkEnabled } from "./clerk-flag";
 import { z } from "zod";
 import { getClerkProxyHost } from "../middlewares/clerkProxyMiddleware";
 import { clerkPublishableKey } from "./clerk-key";
@@ -29,7 +30,7 @@ async function authenticate(req:IncomingMessage, bearer?:string) {
   if(passkeySession?.user.id && passkeySession.session.id) {
     return {userId:passkeySession.user.id,sessionId:passkeySession.session.id,provider:"vastmind" as const};
   }
-  try {
+  if (clerkEnabled()) try {
     const state=await clerkClient.authenticateRequest(new Request(`https://${host}${req.url??"/api/socket.io"}`,{headers}),{
       publishableKey:clerkPublishableKey(host),
       secretKey:process.env.CLERK_SECRET_KEY,
@@ -85,7 +86,7 @@ export function attachRealtime(server:HttpServer) {
     // Active session checks bound revocation exposure, even for idle listeners.
     const timer=setInterval(async()=>{
       try{
-        if(socket.data.provider==="clerk") {
+        if(socket.data.provider==="clerk" && clerkEnabled()) {
           const session=await clerkClient.sessions.getSession(socket.data.sessionId);
           if(session.status!=="active")socket.disconnect(true);
         } else if(socket.data.provider==="mobile") {

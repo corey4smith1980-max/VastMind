@@ -1,12 +1,26 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { Router } from "express";
+import { Router, type Request } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import QRCode from "qrcode";
 import { hashPassword } from "better-auth/crypto";
 import { verifyAccountRecoveryChallenge } from "@workspace/mail-crypto";
 import { pool } from "@workspace/db";
-import { clerkClient, getAuth } from "@clerk/express";
+import { clerkClient } from "@clerk/express";
+import { clerkEnabled } from "../lib/clerk-flag";
+import { legacyClerkUser } from "../lib/legacy-clerk";
+import {
+  limitRecovery,
+  limitSignIn,
+  limitSignup,
+  limitUsername,
+  noteRecoveryFailure,
+  noteSignInFailure,
+  noteSignInSuccess,
+} from "../lib/auth-guard";
+import { authThrottle } from "../lib/auth-throttle";
+import { isCrossSiteRequest } from "../lib/request-origin";
+import { DELETE_ALL_SESSIONS, DELETE_PASSWORD_SESSIONS, expiredSessionCookies } from "../lib/session-cookies";
 import {
   ApproveIdentityDeviceLinkBody,
   ApproveIdentityDeviceLinkResponse,
@@ -42,14 +56,16 @@ import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordRequirementMessage } 
 
 const router = Router();
 router.use((req, res, next) => {
-  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.headers.origin && !req.headers.authorization) {
-    const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
-    try {
-      if (new URL(req.headers.origin).host !== host) throw new Error();
-    } catch {
-      res.status(403).json({ error: "Cross-origin request rejected" });
-      return;
-    }
+  const fetchSite = req.headers["sec-fetch-site"];
+  if (isCrossSiteRequest({
+    method: req.method,
+    origin: typeof req.headers.origin === "string" ? req.headers.origin : null,
+    host: typeof req.headers.host === "string" ? req.headers.host : null,
+    forwardedHost: typeof req.headers["x-forwarded-host"] === "string" ? req.headers["x-forwarded-host"] : null,
+    fetchSite: typeof fetchSite === "string" ? fetchSite : null,
+  })) {
+    res.status(403).json({ error: "Cross-origin request rejected" });
+    return;
   }
   next();
 });
@@ -372,8 +388,9 @@ router.get("/identity/username-availability", usernameAvailabilityLimiter, async
     res.status(400).json({ error: "That username check is invalid." });
     return;
   }
+  if (limitUsername(authThrottle, req, res, username.toLowerCase().slice(0, 64))) return;
   const candidates = availabilityCandidates(username, displayName);
-  const legacyUserId = getAuth(req).userId;
+  const legacyUserId = legacyClerkUser(req).userId;
   const passkeySession = await vastMindAuth.api.getSession({ headers: requestHeaders(req) }).catch(() => null);
   const selfId = passkeySession?.user.id ?? legacyUserId ?? null;
   const rows = candidates.length
@@ -402,7 +419,8 @@ router.post("/identity/passkey-registration-intents", identityLimiter, async (re
   }).safeParse(req.body);
   assert(parsed.success, 400, "Enter a valid VastMind ID and recovery key.");
   const username = parsed.data.username.toLowerCase();
-  const legacyClerkUserId = getAuth(req).userId;
+  if (limitSignup(authThrottle, req, res, username)) return;
+  const legacyClerkUserId = legacyClerkUser(req).userId;
   const passkeySession = await vastMindAuth.api.getSession({ headers: requestHeaders(req) });
   if (passkeySession) {
     throw new HttpError(409, "You are already signed in with a VastMind passkey.");
@@ -434,6 +452,7 @@ router.post("/identity/recovery-challenges", identityLimiter, async (req, res) =
   const parsed = z.object({ username: usernameSchema }).safeParse(req.body);
   assert(parsed.success, 400, "Enter a valid VastMind ID.");
   const username = parsed.data.username.toLowerCase();
+  if (limitRecovery(authThrottle, req, res, username)) return;
   await query("DELETE FROM account_recovery_challenge WHERE expires_at < now() - interval '1 day'");
   const challengeId = randomUUID();
   const challenge = randomBytes(32).toString("base64url");
@@ -460,6 +479,7 @@ router.post("/identity/recovery-registration-intents", identityLimiter, async (r
     signature: z.string().regex(/^[0-9a-f]{128}$/i),
   }).safeParse(req.body);
   assert(parsed.success, 400, "Recovery proof is invalid or expired.");
+  if (limitRecovery(authThrottle, req, res, parsed.data.challengeId)) return;
   const client = await pool.connect();
   let recovered: { userId: string; username: string; displayName: string; publicKey: string } | undefined;
   try {
@@ -494,6 +514,7 @@ router.post("/identity/recovery-registration-intents", identityLimiter, async (r
         );
       }
       await client.query("COMMIT");
+      if (challenge?.username) noteRecoveryFailure(authThrottle, String(challenge.username).toLowerCase());
       throw new HttpError(401, "Recovery proof is invalid or expired.");
     }
     recovered = {
@@ -506,6 +527,8 @@ router.post("/identity/recovery-registration-intents", identityLimiter, async (r
       "UPDATE account_recovery_challenge SET used_at=now() WHERE id=$1",
       [parsed.data.challengeId],
     );
+    await client.query(DELETE_ALL_SESSIONS, [challenge.user_id]);
+    await client.query(DELETE_PASSWORD_SESSIONS, [challenge.user_id]);
     await client.query("COMMIT");
   } catch (error) {
     try { await client.query("ROLLBACK"); } catch { /* The transaction may already be committed. */ }
@@ -520,6 +543,7 @@ router.post("/identity/recovery-registration-intents", identityLimiter, async (r
     displayName: recovered.displayName,
     recoveryPublicKey: recovered.publicKey,
   });
+  for (const cookie of expiredSessionCookies()) res.append("Set-Cookie", cookie);
   res.status(201).json({ context, identifier: `${recovered.username}@vastmind.com`, expiresInSeconds: 600 });
 });
 
@@ -669,7 +693,7 @@ type SessionIdentity = {
   provider: "vastmind" | "clerk";
 };
 
-async function currentSessionIdentity(req: Parameters<typeof getAuth>[0]): Promise<SessionIdentity | null> {
+async function currentSessionIdentity(req: Request): Promise<SessionIdentity | null> {
   const bearerToken = req.headers.authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (bearerToken) {
     const nativeSession = await mobileSessionFromToken(bearerToken);
@@ -681,14 +705,14 @@ async function currentSessionIdentity(req: Parameters<typeof getAuth>[0]): Promi
     return { userId: passkeySession.user.id, sessionId: passkeySession.session.id, provider: "vastmind" };
   }
 
-  const legacy = getAuth(req);
+  const legacy = legacyClerkUser(req);
   if (legacy.userId && legacy.sessionId) {
     return { userId: legacy.userId, sessionId: legacy.sessionId, provider: "clerk" };
   }
   return null;
 }
 
-function isNativeRequest(req: Parameters<typeof getAuth>[0]): boolean {
+function isNativeRequest(req: Request): boolean {
   return req.get("x-vastmind-client") === "mobile";
 }
 
@@ -703,7 +727,7 @@ async function sessionMethod(userId: string, sessionId: string): Promise<string 
 }
 
 async function trustedDeviceForRequest(
-  req: Parameters<typeof getAuth>[0],
+  req: Request,
   userId: string,
 ): Promise<{ id: string; expiresAt: Date } | null> {
   const token = trustedDeviceTokenFromRequest(req);
@@ -725,6 +749,7 @@ router.post("/identity/password-sign-in", identityLimiter, async (req, res): Pro
   }).safeParse(req.body);
   assert(parsed.success, 400, "Enter your VastMind username and password.");
   const username = parsed.data.username.toLowerCase();
+  if (limitSignIn(authThrottle, req, res, username)) return;
   const { rows: [user] } = await pool.query<{ id: string; email: string }>(
     `SELECT u.id, a.email
      FROM users u JOIN "user" a ON a.id=u.id
@@ -754,10 +779,12 @@ router.post("/identity/password-sign-in", identityLimiter, async (req, res): Pro
       asResponse: true,
     });
   } catch {
+    noteSignInFailure(authThrottle, username);
     throw new HttpError(401, "That username or password is incorrect.");
   }
   if (!result.ok) {
     if (result.status === 403) throw new HttpError(409, "This account is active on another device. Use QR linking from that signed-in device.");
+    noteSignInFailure(authThrottle, username);
     throw new HttpError(401, "That username or password is incorrect.");
   }
   for (const cookie of result.headers.getSetCookie()) res.append("Set-Cookie", cookie);
@@ -784,6 +811,7 @@ router.post("/identity/password-sign-in", identityLimiter, async (req, res): Pro
     [session.id, trust.id, user!.id],
   );
 
+  noteSignInSuccess(authThrottle, username);
   if (native) {
     res.json({
       signedIn: true,
@@ -852,7 +880,10 @@ router.post("/identity/password", identityLimiter, async (req, res): Promise<voi
       ? "Your current password or sign-in session is not valid."
       : "The password could not be saved. Check the requirements and try again.");
   }
-  res.json({ saved: true });
+  await pool.query(DELETE_ALL_SESSIONS, [current.userId]);
+  await pool.query(DELETE_PASSWORD_SESSIONS, [current.userId]);
+  for (const cookie of expiredSessionCookies()) res.append("Set-Cookie", cookie);
+  res.json({ saved: true, sessionsRevoked: true });
 });
 
 // A passkey- or recovery-authenticated session can replace a forgotten
@@ -899,9 +930,10 @@ router.post("/identity/password/reset-with-passkey", identityLimiter, async (req
       `UPDATE account SET password=$1,updated_at=now() WHERE id=$2`,
       [passwordHash, credential.id],
     );
-    // Password resets end other sessions, while the existing trusted-device
-    // records remain unchanged. The current passkey session stays available.
-    await client.query(`DELETE FROM "session" WHERE user_id=$1 AND id<>$2`, [current.userId, current.sessionId]);
+    // A password reset ends every session, including this one. Trusted-device
+    // records stay so password sign-in can be used again after a new sign-in.
+    await client.query(DELETE_ALL_SESSIONS, [current.userId]);
+    await client.query(DELETE_PASSWORD_SESSIONS, [current.userId]);
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
@@ -919,7 +951,8 @@ router.post("/identity/password/reset-with-passkey", identityLimiter, async (req
     "VastMind security — Password reset",
     "Your VastMind password was reset after passkey or recovery verification. Password sign-in remains limited to devices you previously trusted.",
   );
-  res.json({ saved: true });
+  for (const cookie of expiredSessionCookies()) res.append("Set-Cookie", cookie);
+  res.json({ saved: true, sessionsRevoked: true });
 });
 
 router.post("/identity/trusted-devices", async (req, res): Promise<void> => {
@@ -1085,7 +1118,7 @@ router.get("/identity/sessions", async (req, res): Promise<void> => {
 
   // Clerk is retained only as a migration bridge. Ask it for session records
   // only for legacy Clerk IDs, then project them into the same minimal shape.
-  if (current.userId.startsWith("user_")) {
+  if (clerkEnabled() && current.userId.startsWith("user_")) {
     const legacySessions = await clerkClient.sessions.getSessionList({
       userId: current.userId,
       status: "active",
@@ -1134,7 +1167,7 @@ router.delete("/identity/sessions/:sessionId", async (req, res): Promise<void> =
        WHERE user_id=$1 AND last_session_id=$2 AND revoked_at IS NULL`,
       [current.userId, sessionId],
     );
-  } else if (provider === "clerk" && current.userId.startsWith("user_")) {
+  } else if (clerkEnabled() && provider === "clerk" && current.userId.startsWith("user_")) {
     let session;
     try {
       session = await clerkClient.sessions.getSession(sessionId);
