@@ -1,13 +1,33 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, DM_Sans, JetBrains_Mono, Outfit } from "next/font/google";
+import localFont from "next/font/local";
 import ClientRoot from "./client-root";
 import "../index.css";
 
-// Typography: Bricolage Grotesque (display) + DM Sans (body) + JetBrains Mono (data)
-const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display-face", display: "swap" });
-const body = DM_Sans({ subsets: ["latin"], variable: "--font-body", display: "swap" });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
-const brand = Outfit({ subsets: ["latin"], variable: "--font-brand", weight: ["600", "700", "800"], display: "swap" });
+// Self-hosted variable fonts. The production build must not download Google Fonts.
+const display = localFont({
+  src: "../fonts/bricolage.woff2",
+  variable: "--font-display-face",
+  display: "swap",
+  weight: "200 800",
+});
+const body = localFont({
+  src: "../fonts/dm-sans.woff2",
+  variable: "--font-body",
+  display: "swap",
+  weight: "100 1000",
+});
+const mono = localFont({
+  src: "../fonts/jetbrains-mono.woff2",
+  variable: "--font-mono",
+  display: "swap",
+  weight: "100 800",
+});
+const brand = localFont({
+  src: "../fonts/outfit.woff2",
+  variable: "--font-brand",
+  display: "swap",
+  weight: "100 900",
+});
 
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const DEFAULT_APP_ORIGIN = "https://vastmind-gateway-production.up.railway.app";
