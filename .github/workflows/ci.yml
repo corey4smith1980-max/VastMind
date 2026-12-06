@@ -49,5 +49,7 @@ jobs:
         run: pnpm run build:services
       - name: Migrate
         run: pnpm --filter @workspace/db run migrate
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Test
         run: pnpm run test
