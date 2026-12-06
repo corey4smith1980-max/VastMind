@@ -14,6 +14,7 @@ import { errorStatus, isClip, usePagedVideos } from "@/components/videos/video-k
 import { useToast } from "@/hooks/use-toast";
 import { errMessage } from "@/lib/format";
 import { useMe } from "@/lib/me";
+import { PremiumStar } from "@/components/premium-star";
 
 const effectClass = { none: "", warm: "sepia-[.2] saturate-[1.15]", mono: "grayscale", soft: "brightness-[1.06] saturate-[.82]" };
 
@@ -66,7 +67,7 @@ export default function CreatorProfilePage() {
         <UserAvatar id={user.id} name={user.name} src={user.avatarUrl} size="xl" online={user.online} />
         <div className="min-w-0 flex-1">
           <p className="font-mono text-[10px] uppercase tracking-[.22em] text-primary">Profile</p>
-          <h1 className="mt-1 flex items-center gap-2 truncate font-display text-4xl" data-testid="text-creator-name">{user.name}{user.verifiedBadge ? <BadgeCheck className="h-6 w-6 shrink-0 text-primary" aria-label="Verified account" /> : null}</h1>
+          <h1 className="mt-1 flex items-center gap-2 truncate font-display text-4xl" data-testid="text-creator-name">{user.name}{user.premium ? <PremiumStar /> : null}{user.verifiedBadge ? <BadgeCheck className="h-6 w-6 shrink-0 text-primary" aria-label="Verified account" /> : null}</h1>
           <p className="text-sm text-muted-foreground">@{user.username}</p>
           {bio ? <p className="mt-3 max-w-xl whitespace-pre-wrap text-[15px] leading-relaxed">{bio}</p> : null}
         </div>

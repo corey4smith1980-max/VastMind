@@ -1943,6 +1943,7 @@ components:
         status: { type: ["string", "null"] }
         online: { type: boolean }
         verifiedBadge: { type: boolean }
+        premium: { type: boolean }
         privacy:
           $ref: "#/components/schemas/PrivacySettings"
     ProfileUpdate:
@@ -1982,6 +1983,7 @@ components:
         following: { type: boolean }
         lastSeenAt: { type: ["string", "null"], format: date-time }
         verifiedBadge: { type: boolean }
+        premium: { type: boolean }
     UserFollowResult:
       type: object
       required: [following]
@@ -2061,6 +2063,7 @@ components:
         senderId: { type: string }
         senderName: { type: string }
         senderAvatarUrl: { type: ["string", "null"] }
+        senderPremium: { type: boolean }
         content: { type: string }
         type: { type: string, enum: [text, system, image, video, voice, sticker] }
         media:

@@ -15,6 +15,14 @@ export const users = pgTable("users", {
   verifiedBadge: boolean("verified_badge").notNull().default(false),
   isOpen: boolean("is_open").notNull().default(true), createdAt: created(),
 }, t => [uniqueIndex("users_username_ci").on(sql`lower(${t.username})`)]);
+export const userPremium = pgTable("user_premium", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  active: boolean("active").notNull().default(true),
+  tier: text("tier").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  source: text("source").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 const uid = (name: string) => text(name).notNull().references(() => users.id, { onDelete: "cascade" });
 // Directed following relationships. Mutual follows are trusted contacts.
 export const follows = pgTable("follows", {

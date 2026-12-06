@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useInvalidate } from "@/lib/realtime";
 import { useToast } from "@/hooks/use-toast";
 import { errMessage } from "@/lib/format";
+import { PremiumName } from "@/components/premium-star";
 
 // Debounced member search used by new chat + add member flows.
 export function UserSearch({ onPick, selectedIds = [], excludeIds = [], autoFocus }: {
@@ -49,7 +50,7 @@ export function UserSearch({ onPick, selectedIds = [], excludeIds = [], autoFocu
               className={cn("flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 text-left transition-colors hover:bg-muted", on && "bg-primary/10")}>
               <UserAvatar id={u.id} name={u.name} src={u.avatarUrl} online={u.online} size="sm" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{u.name}</span>
+                <PremiumName className="text-sm font-medium" name={u.name} premium={u.premium} />
                 <span className="block truncate text-xs text-muted-foreground">@{u.username}</span>
               </span>
               {on ? <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">Added</span> : null}

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserAvatar } from "@/components/user-avatar";
+import { PremiumName } from "@/components/premium-star";
 import { ShoppableProducts } from "@/components/commerce/shoppable";
 import { useToast } from "@/hooks/use-toast";
 import { errMessage, relTime } from "@/lib/format";
@@ -51,7 +52,7 @@ function Comments({ postId, surface }: { postId: string; surface: Post["surface"
         <div key={c.id} className="flex gap-2.5" data-testid={`comment-${c.id}`}>
           <UserAvatar id={c.author.id} name={c.author.name} src={c.author.avatarUrl} size="sm" />
           <div className="min-w-0 flex-1 rounded-2xl bg-muted px-3 py-2">
-            <p className="text-xs"><span className="font-semibold">{c.author.name}</span> <span className="text-muted-foreground">· {relTime(c.createdAt)}</span></p>
+            <p className="text-xs"><PremiumName className="font-semibold" name={c.author.name} premium={c.author.premium} /> <span className="text-muted-foreground">· {relTime(c.createdAt)}</span></p>
             <p className="whitespace-pre-wrap break-words text-sm">{c.content}</p>
           </div>
         </div>
@@ -88,7 +89,7 @@ export function PostCard({ post, index = 0 }: { post: Post; index?: number }) {
         {post.isAnonymous ? <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><EyeOff className="h-4 w-4" /></span>
           : <UserAvatar id={post.author.id} name={post.author.name} src={post.author.avatarUrl} online={post.author.online} />}
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">{post.isAnonymous ? "Anonymous member" : <>{post.author.name} <span className="font-normal text-muted-foreground">@{post.author.username}</span></>}</p>
+          <p className="truncate font-semibold">{post.isAnonymous ? "Anonymous member" : <><PremiumName name={post.author.name} premium={post.author.premium} /> <span className="font-normal text-muted-foreground">@{post.author.username}</span></>}</p>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span>{post.isAnonymous ? "Posted anonymously · " : ""}{relTime(post.createdAt)}</span>
             {post.communityTopic ? <span className="rounded-full bg-primary/10 px-2 py-0.5 font-semibold text-primary">{communityTopicLabel(post.communityTopic)}</span> : null}

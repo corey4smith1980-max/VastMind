@@ -48,6 +48,7 @@ export interface Profile {
   status: string | null;
   online: boolean;
   verifiedBadge?: boolean;
+  premium?: boolean;
   privacy: PrivacySettings;
 }
 
@@ -114,6 +115,7 @@ export interface UserSummary {
   /** @nullable */
   lastSeenAt?: string | null;
   verifiedBadge?: boolean;
+  premium?: boolean;
 }
 
 export interface UserFollowResult {
@@ -238,6 +240,7 @@ export interface Message {
   senderName: string;
   /** @nullable */
   senderAvatarUrl: string | null;
+  senderPremium?: boolean;
   content: string;
   type: MessageType;
   media?: MediaAttachment;

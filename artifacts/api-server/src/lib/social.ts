@@ -2,6 +2,7 @@ import { pool } from "@workspace/db";
 import { clerkClient } from "@clerk/express";
 import { clerkEnabled } from "./clerk-flag";
 import { randomUUID } from "node:crypto";
+import { readPremium, userIsPremium } from "./premium";
 import type { PoolClient } from "pg";
 
 export type Row = Record<string, any>;
@@ -115,11 +116,16 @@ export async function summary(id:string,viewer:string,q:Query=query) {
     following,
     lastSeenAt: !hidden && u.show_last_seen ? u.last_seen_at : null,
     verifiedBadge: !hidden && Boolean(u.verified_badge),
+    premium: !hidden && await userIsPremium(q, id),
   };
 }
-export function profile(u:Row) {
+export async function profile(u:Row, q:Query=query) {
+  const premium = await readPremium(q, u.id);
   return {id:u.id,name:u.name,username:u.username??"",email:u.email,avatarUrl:u.avatar_url,bio:u.bio,status:u.status,online:onlineUsers.has(u.id),
     verifiedBadge:Boolean(u.verified_badge),
+    premium: premium?.active === true,
+    premiumTier: premium?.active ? premium.tier : null,
+    premiumExpiresAt: premium?.active ? premium.expiresAt : null,
     privacy:{allowMessagesFrom:u.allow_messages_from,profileVisibility:u.profile_visibility,showOnlineStatus:u.show_online_status,showLastSeen:u.show_last_seen}};
 }
 export async function membership(chatId:string,userId:string,q:Query=query,admin=false) {
@@ -153,7 +159,7 @@ export async function message(m:Row,viewer:string,q:Query=query,readState?:Row[]
   const [media] = m.media_id ? await q("SELECT * FROM media_uploads WHERE id=$1 AND ready=true",[m.media_id]) : [];
   const reactions = await q(`SELECT emoji,count(*)::int AS count,bool_or(user_id=$2) AS "reactedByMe"
     FROM message_reactions WHERE message_id=$1 GROUP BY emoji ORDER BY emoji`,[m.id,viewer]);
-  return {id:m.id,chatId:m.chat_id,senderId:m.sender_id,senderName:u.name,senderAvatarUrl:u.avatarUrl,content:m.content,type:m.type,createdAt:m.created_at,readBy:[...new Set([m.sender_id,...readers.map(r=>r.user_id)])],
+  return {id:m.id,chatId:m.chat_id,senderId:m.sender_id,senderName:u.name,senderAvatarUrl:u.avatarUrl,senderPremium:Boolean(u.premium),content:m.content,type:m.type,createdAt:m.created_at,readBy:[...new Set([m.sender_id,...readers.map(r=>r.user_id)])],
     reactions,
     ...(media?{media:{id:media.id,url:`/api/storage/media/${media.id}`,name:media.name,contentType:media.content_type,size:Number(media.size)}}:{})};
 }
@@ -180,7 +186,7 @@ export async function post(id:string,viewer:string,q:Query=query) {
   const shape=(r:Row|null|undefined)=>r?{id:r.id,url:`/api/storage/media/${r.id}`,name:r.name,contentType:r.content_type,size:Number(r.size)}:null;
   const mediaId=p.media_id?mediaRows.find(m=>m.id===p.media_id):null;
   const audioId=p.audio_media_id?mediaRows.find(m=>m.id===p.audio_media_id):null;
-  const author=p.is_anonymous?{id:"anonymous",name:"Anonymous member",username:"",avatarUrl:null,online:false,mutualCommunities:0,following:false,lastSeenAt:null}:await summary(p.author_id,viewer,q);
+  const author=p.is_anonymous?{id:"anonymous",name:"Anonymous member",username:"",avatarUrl:null,online:false,mutualCommunities:0,following:false,lastSeenAt:null,premium:false}:await summary(p.author_id,viewer,q);
   return {id,author,content:p.content,createdAt:p.created_at,reactionsCount:counts.reactions,reacted:counts.reacted,commentsCount:counts.comments,communityId:p.community_id,communityName:p.community_id?(await community(p.community_id,viewer,q)).name:null,surface:p.surface,communityTopic:p.community_topic??null,pollOptions:options,media:shape(mediaId),audioMedia:shape(audioId),effect:p.effect||"none",captions:p.captions||[],isAnonymous:Boolean(p.is_anonymous)};
 }
 export function updateShape(u:Row) {return {id:u.id,channelId:u.channel_id,content:u.content,pinned:u.pinned,createdAt:u.created_at};}

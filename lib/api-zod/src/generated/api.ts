@@ -2122,6 +2122,7 @@ export const GetMyProfileResponse = zod.object({
   "status": zod.string().nullable(),
   "online": zod.boolean(),
   "verifiedBadge": zod.boolean().optional(),
+  "premium": zod.boolean().optional(),
   "privacy": zod.object({
   "allowMessagesFrom": zod.enum(['everyone', 'contacts', 'nobody']),
   "profileVisibility": zod.enum(['everyone', 'contacts', 'nobody']),
@@ -2165,6 +2166,7 @@ export const UpdateMyProfileResponse = zod.object({
   "status": zod.string().nullable(),
   "online": zod.boolean(),
   "verifiedBadge": zod.boolean().optional(),
+  "premium": zod.boolean().optional(),
   "privacy": zod.object({
   "allowMessagesFrom": zod.enum(['everyone', 'contacts', 'nobody']),
   "profileVisibility": zod.enum(['everyone', 'contacts', 'nobody']),
@@ -2407,6 +2409,7 @@ export const GetChatMessagesResponse = zod.object({
   "senderId": zod.string(),
   "senderName": zod.string(),
   "senderAvatarUrl": zod.string().nullable(),
+  "senderPremium": zod.boolean().optional(),
   "content": zod.string(),
   "type": zod.enum(['text', 'system', 'image', 'video', 'voice', 'sticker']),
   "media": zod.object({
@@ -2452,6 +2455,7 @@ export const SendMessageResponse = zod.object({
   "senderId": zod.string(),
   "senderName": zod.string(),
   "senderAvatarUrl": zod.string().nullable(),
+  "senderPremium": zod.boolean().optional(),
   "content": zod.string(),
   "type": zod.enum(['text', 'system', 'image', 'video', 'voice', 'sticker']),
   "media": zod.object({

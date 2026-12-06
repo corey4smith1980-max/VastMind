@@ -1,3 +1,5 @@
+import { animatedEmojiFromContent } from "./animated-emoji";
+
 // Sticker content is stored as a short token so the web and mobile apps can
 // render the same bundled image without storing duplicate media uploads.
 const vastMindStickerTokens = new Set([
@@ -13,5 +15,5 @@ const vastMindStickerTokens = new Set([
 
 export function isValidStickerContent(content: string): boolean {
   const unicodeEmoji = content.length <= 12 && /\p{Extended_Pictographic}/u.test(content);
-  return unicodeEmoji || vastMindStickerTokens.has(content);
+  return unicodeEmoji || vastMindStickerTokens.has(content) || animatedEmojiFromContent(content) !== null;
 }

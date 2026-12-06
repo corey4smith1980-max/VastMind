@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { FlatList, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useGetChatMessages, getGetChatMessagesQueryKey, Message as ApiMessage, type MediaAttachment } from '@workspace/api-client-react';
 import { MobileMediaPicker, MobileMediaPreview, MobileVoiceRecorder } from '@/components/Media';
@@ -13,6 +13,7 @@ import { Message } from '@/types';
 import { useMobileRealtime } from '@/state/Realtime';
 import { AnimatedVastMindEmoji, VastMindEmojiPicker } from '@/components/VastMindEmojiPicker';
 import { findVastMindEmoji } from '@/components/vastmind-emoji-data';
+import { PremiumStar } from '@/components/PremiumStar';
 
 type RenderMessage = Message & { read: boolean; media?:MediaAttachment; type?:ApiMessage['type'] };
 
@@ -33,6 +34,7 @@ export default function ChatDetailScreen() {
   const [attachment,setAttachment]=useState<MediaAttachment>();
   const [sending, setSending] = useState(false);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [hello] = useState(() => ["1f44b", "1f64f", "1f389", "1f973"][Math.floor(Math.random() * 4)]);
   const typers = typing[id] ?? [];
   useEffect(() => joinChat(id), [id, joinChat]);
   useEffect(() => {
@@ -85,7 +87,7 @@ export default function ChatDetailScreen() {
       <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border, paddingTop: Platform.OS === 'web' ? 67 : insets.top + 8 }]}>
         <Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.headerButton}><Feather name="arrow-left" size={21} color={colors.forest} /></Pressable>
         <Avatar initials={conversation.initials} size={40} tone={conversation.category === 'customer' ? 'lime' : conversation.category === 'group' ? 'gold' : 'coral'} online={conversation.online} />
-        <View style={styles.headerText}><View style={styles.nameRow}><Text style={[styles.name, { color: colors.forest }]}>{conversation.name}</Text>{conversation.verified ? <Feather name="check-circle" size={14} color={colors.blue} /> : null}</View><Text style={[styles.status, { color: colors.mutedForeground }]}>{conversation.category === 'group' ? 'Group conversation' : conversation.online ? 'Active now' : 'Tap for contact info'}</Text></View>
+        <View style={styles.headerText}><View style={styles.nameRow}><Text style={[styles.name, { color: colors.forest }]}>{conversation.name}</Text>{conversation.premium ? <PremiumStar /> : null}{conversation.verified ? <Feather name="check-circle" size={14} color={colors.blue} /> : null}</View><Text style={[styles.status, { color: colors.mutedForeground }]}>{conversation.category === 'group' ? 'Group conversation' : conversation.online ? 'Active now' : 'Tap for contact info'}</Text></View>
       </View>
       <StorageNotice />
       <Pressable onPress={() => { void latest.refetch(); void history.refetch(); }}><Text style={{ color: latest.error || history.error ? colors.destructive : colors.mutedForeground, padding: 10 }}>{latest.error || history.error ? 'Connection failed — tap to retry' : typers.length ? `${typers.map(p => p.name.split(' ')[0]).join(', ')} typing…` : liveStatus === 'live' ? 'Live · messages update instantly' : 'Reconnecting · checking every 4 seconds'}</Text></Pressable>
@@ -110,9 +112,14 @@ export default function ChatDetailScreen() {
           );
         }}
         ListFooterComponent={history.data?.nextBefore ? <Pressable onPress={() => setBefore(history.data?.nextBefore ?? undefined)}><Text style={{ color: colors.primary, padding: 16 }}>Load earlier messages</Text></Pressable> : null}
+        ListEmptyComponent={<Pressable accessibilityLabel="Say hello" onPress={() => { void sendSticker(`noto:${hello}`); }} style={{ alignItems: "center", padding: 32 }}>
+          <Image source={{ uri: `https://fonts.gstatic.com/s/e/notoemoji/latest/${hello}/512.webp` }} style={{ width: 112, height: 112 }} />
+          <Text style={{ color: colors.foreground, fontWeight: "700", fontSize: 20, marginTop: 8 }}>No messages here yet…</Text>
+          <Text style={{ color: colors.mutedForeground, marginTop: 4 }}>Say hello!</Text>
+        </Pressable>}
       />
       <View style={[styles.composerWrap, { backgroundColor: colors.background, paddingBottom: Platform.OS === 'web' ? 34 : Math.max(insets.bottom, 10) }]}>
-        <VastMindEmojiPicker visible={emojiPickerOpen} onClose={() => setEmojiPickerOpen(false)} onSelect={(token) => { void sendSticker(token); }}
+        <VastMindEmojiPicker premium={profile?.premium === true} visible={emojiPickerOpen} onClose={() => setEmojiPickerOpen(false)} onSelect={(token) => { void sendSticker(token); }}
           onSelectEmoji={(symbol) => { changeDraft(draft + symbol); setEmojiPickerOpen(false); }} />
         {attachment?<Pressable accessibilityLabel="Remove attachment" onPress={()=>setAttachment(undefined)}><Text style={{color:colors.foreground,padding:8}}>{attachment.name} · Remove</Text></Pressable>:null}
         <View style={[styles.composer, { backgroundColor: colors.card, borderColor: colors.border }]}>

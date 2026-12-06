@@ -13,6 +13,7 @@ import { errMessage, relTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ShoppableProducts } from "@/components/commerce/shoppable";
 import { useMe } from "@/lib/me";
+import { PremiumName } from "@/components/premium-star";
 import { activeCue, useCaptionsPref, useVideoPlayback, useWatchSession } from "./video-kit";
 
 const effectClass = { none: "", warm: "sepia-[.2] saturate-[1.15]", mono: "grayscale", soft: "brightness-[1.06] saturate-[.82]" };
@@ -44,7 +45,7 @@ function CommentsPanel({ post, count, onAdded, onClose }: { post: Post; count: n
       {list.data?.length === 0 ? <p className="rounded-2xl bg-white/5 p-4 text-sm text-white/65">Nothing here yet. Leave the first thoughtful note.</p> : null}
       {list.data?.map((comment) => <div key={comment.id} className="flex gap-2.5" data-testid={`video-comment-${comment.id}`}>
         <UserAvatar id={comment.author.id} name={comment.author.name} src={comment.author.avatarUrl} size="sm" />
-        <div className="min-w-0 flex-1 rounded-2xl bg-white/[.08] px-3 py-2.5"><p className="text-xs font-semibold"><Link href={`/profile/${encodeURIComponent(comment.author.id)}`} className="hover:underline">{comment.author.name}</Link> <span className="font-normal text-white/45">· {relTime(comment.createdAt)}</span></p><p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-white/90">{comment.content}</p></div>
+        <div className="min-w-0 flex-1 rounded-2xl bg-white/[.08] px-3 py-2.5"><p className="text-xs font-semibold"><Link href={`/profile/${encodeURIComponent(comment.author.id)}`} className="hover:underline"><PremiumName name={comment.author.name} premium={comment.author.premium} /></Link> <span className="font-normal text-white/45">· {relTime(comment.createdAt)}</span></p><p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-white/90">{comment.content}</p></div>
       </div>)}
     </div>
     <form className="flex gap-2 border-t border-white/10 p-4" onSubmit={(e) => { e.preventDefault(); if (text.trim()) add.mutate({ postId: post.id, data: { content: text.trim() } }); }}>
@@ -177,7 +178,7 @@ export function ReelCard({ post, active, onActive, index }: { post: Post; active
       <div className="flex items-center gap-2.5">
         <Link href={profileHref} aria-label={`Open ${post.author.name}'s profile`}><UserAvatar id={post.author.id} name={post.author.name} src={post.author.avatarUrl} size="md" /></Link>
         <Link href={profileHref} className="min-w-0 hover:underline" data-testid={`link-video-creator-${post.id}`}>
-          <span className="block truncate text-sm font-bold">{post.author.name}{post.author.verifiedBadge ? <BadgeCheck className="ml-1 inline h-3.5 w-3.5 text-[hsl(190_95%_66%)]" aria-label="Verified account" /> : null}</span><span className="block text-xs text-white/70">@{post.author.username}</span>
+          <span className="block truncate text-sm font-bold"><PremiumName name={post.author.name} premium={post.author.premium} />{post.author.verifiedBadge ? <BadgeCheck className="ml-1 inline h-3.5 w-3.5 text-[hsl(190_95%_66%)]" aria-label="Verified account" /> : null}</span><span className="block text-xs text-white/70">@{post.author.username}</span>
         </Link>
         {!following ? <Button size="sm" variant="outline" className="h-8 rounded-full border-white/50 bg-white/10 text-white hover:bg-white/20" onClick={() => { setFollowing(true); follow.mutate({ userId: post.author.id }); }} disabled={follow.isPending} data-testid={`button-follow-${post.author.id}`}>Follow</Button> : <button onClick={() => { setFollowing(false); follow.mutate({ userId: post.author.id }); }} disabled={follow.isPending} className="rounded-full border border-white/25 px-3 py-1 text-[11px] text-white/70 hover:bg-white/10" aria-label={`Unfollow ${post.author.name}`}>Following</button>}
       </div>

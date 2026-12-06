@@ -8,6 +8,13 @@
       "when": 1794263311861,
       "tag": "0000_natural_mentor",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795000000000,
+      "tag": "0001_user_premium",
+      "breakpoints": true
     }
   ]
 }

@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, AppHeader, Eyebrow, PageFrame, StorageNotice } from '@/components/common';
+import { PremiumStar } from '@/components/PremiumStar';
 import { useColors } from '@/hooks/useColors';
 import { initials, useAppStore } from '@/state/AppStore';
 import { StatusRing, useActiveStatuses } from '@/components/StatusRing';
@@ -94,7 +95,7 @@ export default function ChatsScreen() {
           <Pressable accessibilityRole="button" key={chat.id} onPress={() => router.push(`/chat/${chat.id}`)} style={[styles.chatRow, { borderBottomColor: colors.border }]}>
             <Avatar initials={chat.initials} size={52} tone={chat.category === 'customer' ? 'lime' : chat.category === 'group' ? 'gold' : chat.id === 'maya-chen' ? 'coral' : 'blue'} online={chat.online} />
             <View style={[styles.chatContent, { borderBottomColor: colors.border }]}>
-              <View style={styles.chatTop}><View style={styles.nameRow}><Text style={[styles.chatName, { color: colors.foreground }]}>{chat.name}</Text>{chat.verified ? <Feather name="check-circle" size={14} color={colors.blue} /> : null}</View><Text style={[styles.chatTime, { color: chat.unread ? colors.primary : colors.mutedForeground }]}>{chat.time}</Text></View>
+              <View style={styles.chatTop}><View style={styles.nameRow}><Text style={[styles.chatName, { color: colors.foreground }]}>{chat.name}</Text>{chat.premium ? <PremiumStar /> : null}{chat.verified ? <Feather name="check-circle" size={14} color={colors.blue} /> : null}</View><Text style={[styles.chatTime, { color: chat.unread ? colors.primary : colors.mutedForeground }]}>{chat.time}</Text></View>
               <View style={styles.chatBottom}><Text numberOfLines={1} style={[styles.lastMessage, { color: colors.mutedForeground }]}>{chat.lastMessage}</Text>{chat.unread > 0 ? <View style={[styles.unreadBadge, { backgroundColor: colors.primary }]}><Text style={[styles.unreadText, { color: colors.primaryForeground }]}>{chat.unread}</Text></View> : null}</View>
             </View>
           </Pressable>
