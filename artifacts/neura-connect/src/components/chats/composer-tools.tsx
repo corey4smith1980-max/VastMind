@@ -7,10 +7,15 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { EMOJI, EMOJI_CATEGORIES, EMOJI_STICKERS, SKIN_TONES, TONEABLE_EMOJI, VASTMIND_STICKERS, vastMindEmojiMotion, type EmojiCategory } from "@/components/chats/emoji-data";
+import { ANIMATED_EMOJI_ATTRIBUTION, ANIMATED_EMOJI_CATEGORIES, ANIMATED_EMOJIS, animatedToken } from "@/components/chats/animated-emoji";
+import { AnimatedEmojiView } from "@/components/chats/animated-emoji-view";
+import { useMe } from "@/lib/me";
 import { basePath } from "@/lib/base";
 
 /** Optional composer tools only prepare a draft; the member confirms by sending. */
 export function ComposerTools({ append, sendSticker }: { append: (text: string) => void; sendSticker?: (emoji: string) => void }) {
+  const me = useMe();
+  const premium = me.premium === true;
   const [locating, setLocating] = useState(false);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"emoji" | "stickers">("emoji");
@@ -118,10 +123,34 @@ export function ComposerTools({ append, sendSticker }: { append: (text: string) 
             </div>)}
             {!filteredEmoji.length ? <p className="col-span-8 py-6 text-center text-xs text-muted-foreground">{category === "recent" ? "Your recently used emoji will appear here." : category === "favorites" ? "Tap a star to save favorites." : "No emoji found."}</p> : null}
           </div>
+          <section className="mt-2" aria-label="Animated emoji" data-testid={premium ? "picker-animated-unlocked" : "picker-animated-locked"}>
+            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-primary">Animated · {premium ? "VastMind Premium" : "Premium"}</p>
+            {ANIMATED_EMOJI_CATEGORIES.map((group) => (
+              <div key={group.id} className="mb-2">
+                <p className="mb-1 text-[10px] text-muted-foreground">{group.label}</p>
+                <div className="grid grid-cols-8 gap-0.5">
+                  {ANIMATED_EMOJIS.filter((item) => item.category === group.id).map((item) => (
+                    <button key={item.code} type="button" title={premium || item.hello ? item.label : "Premium"} aria-label={premium || item.hello ? `Send ${item.label}` : `${item.label} requires VastMind Premium`}
+                      data-testid={`animated-emoji-${item.code}`}
+                      onClick={() => {
+                        if (!premium && !item.hello) { toast({ title: "VastMind Premium", description: "Animated emoji is part of VastMind Premium." }); return; }
+                        sendSticker?.(animatedToken(item.code));
+                        setOpen(false);
+                      }}
+                      className="relative grid h-9 w-9 place-items-center rounded-lg hover:bg-muted">
+                      <AnimatedEmojiView code={item.code} label="" className="block h-7 w-7" />
+                      {!premium && !item.hello ? <span className="absolute bottom-0 rounded bg-foreground/80 px-1 text-[8px] font-bold text-background">Premium</span> : null}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <p className="text-[10px] leading-relaxed text-muted-foreground">{ANIMATED_EMOJI_ATTRIBUTION}</p>
+          </section>
         </> : <div className="max-h-64 space-y-3 overflow-y-auto scrollbar-thin">
           <section aria-label="VastMind premium animated emoji pack">
-            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-primary">VastMind Premium · 35 animated originals</p>
-            <p className="mb-2 text-xs text-muted-foreground">Preview access is unlocked while billing is prepared. No purchase or payment is active.</p>
+            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-primary">VastMind originals</p>
+            <p className="mb-2 text-xs text-muted-foreground">Static brand stickers. Animated emoji above is included with VastMind Premium.</p>
             <div className="grid grid-cols-5 gap-1">
               {VASTMIND_STICKERS.map((sticker) => <button key={sticker.token} type="button" onClick={() => chooseVastMindSticker(sticker.token)}
                 title={`Send ${sticker.label}`} aria-label={`Send ${sticker.label} VastMind sticker`}

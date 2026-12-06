@@ -15,6 +15,7 @@ import { usePollInterval, useRealtime } from "@/lib/realtime";
 import { cn } from "@/lib/utils";
 import { AlertsButton } from "@/components/shell/alerts-button";
 import { MutualStatusStrip } from "@/components/status/status-ring";
+import { PremiumName } from "@/components/premium-star";
 
 type ChatFilter = "All" | "Unread" | "Groups";
 
@@ -86,7 +87,7 @@ export function ChatList({ activeId, onSelect, onNew }: { activeId: string | nul
               )}
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2">
-                  <span className={cn("truncate font-semibold", active && "text-primary")}>{chatTitle(c, me.id)}</span>
+                  <PremiumName className={cn("font-semibold", active && "text-primary")} name={chatTitle(c, me.id)} premium={c.type !== "group" && !!other?.user.premium} />
                   <span className={cn("shrink-0 font-mono text-[11px]", c.unreadCount ? "text-primary" : "text-muted-foreground")}>{chatTime(c.lastMessageAt ?? c.createdAt)}</span>
                 </span>
                 <span className="mt-0.5 flex items-center justify-between gap-2">

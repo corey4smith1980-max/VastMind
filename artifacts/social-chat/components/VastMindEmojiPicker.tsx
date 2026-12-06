@@ -1,14 +1,26 @@
 import React, { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, type ImageSourcePropType, Pressable, ScrollView, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, Image, type ImageSourcePropType, Pressable, ScrollView, Text, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { VASTMIND_EMOJIS } from "./vastmind-emoji-data";
 
 type Props = {
   visible: boolean;
+  premium?: boolean;
   onClose: () => void;
   onSelect: (token: string) => void;
   onSelectEmoji: (symbol: string) => void;
 };
+
+const ANIMATED = [
+  { code: "1f600", label: "Grin" },
+  { code: "1f602", label: "Joy" },
+  { code: "2764", label: "Heart" },
+  { code: "1f44b", label: "Wave", hello: true },
+  { code: "1f44d", label: "Thumbs up" },
+  { code: "1f436", label: "Dog" },
+  { code: "1f389", label: "Party", hello: true },
+  { code: "1f973", label: "Party face", hello: true },
+];
 
 const FREE_EMOJI = [
   "😀","😃","😄","😁","😆","😅","😂","🤣","😊","🙂","😉","😍","🥰","😘","😋","😜",
@@ -53,7 +65,7 @@ export function AnimatedVastMindEmoji({ source, token, label, size = 40 }: { sou
 }
 
 /** Free Unicode stays static; VastMind's original pack has separate premium-preview access. */
-export function VastMindEmojiPicker({ visible, onClose, onSelect, onSelectEmoji }: Props) {
+export function VastMindEmojiPicker({ visible, premium = false, onClose, onSelect, onSelectEmoji }: Props) {
   const colors = useColors();
   const [tab, setTab] = useState<"emoji" | "premium">("emoji");
   if (!visible) return null;
@@ -74,17 +86,24 @@ export function VastMindEmojiPicker({ visible, onClose, onSelect, onSelectEmoji 
           <Text style={{ color: tab === value ? colors.primary : colors.mutedForeground, fontWeight: "700", paddingVertical: 5 }}>{value === "emoji" ? "Free emoji" : "VastMind Premium"}</Text>
         </Pressable>)}
       </View>
-      {tab === "premium" && <Text style={{ color: colors.mutedForeground, fontSize: 10, paddingHorizontal: 12, marginBottom: 8 }}>Preview unlocked while billing is prepared. No purchase or payment is active.</Text>}
+      {tab === "premium" && <Text style={{ color: colors.mutedForeground, fontSize: 10, paddingHorizontal: 12, marginBottom: 8 }}>{premium ? "Animated Noto emoji · VastMind Premium" : "Animated emoji is locked. VastMind Premium unlocks it. Hello waves stay free."}</Text>}
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 6, paddingHorizontal: 10, paddingBottom: 10 }}>
         {tab === "emoji" ? FREE_EMOJI.map(symbol => <Pressable key={symbol} accessibilityRole="button" accessibilityLabel={`Insert ${symbol}`} onPress={() => onSelectEmoji(symbol)}
-          style={{ width: "13%", height: 40, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 27 }}>{symbol}</Text></Pressable>) : VASTMIND_EMOJIS.map((emoji) => (
+          style={{ width: "13%", height: 40, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 27 }}>{symbol}</Text></Pressable>) : <>
+          {ANIMATED.map((emoji) => <Pressable key={emoji.code} accessibilityRole="button" accessibilityLabel={premium || emoji.hello ? `Send ${emoji.label}` : `${emoji.label} requires Premium`} onPress={() => { if (premium || emoji.hello) onSelect(`noto:${emoji.code}`); }}
+            style={{ width: "18%", height: 62, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: colors.background }}>
+            <Image source={{ uri: `https://fonts.gstatic.com/s/e/notoemoji/latest/${emoji.code}/512.webp` }} style={{ width: 36, height: 36 }} accessibilityIgnoresInvertColors />
+            {!premium && !emoji.hello ? <Text style={{ fontSize: 8, color: colors.primary }}>Premium</Text> : <Text numberOfLines={1} style={{ color: colors.mutedForeground, fontSize: 8 }}>{emoji.label}</Text>}
+          </Pressable>)}
+          {VASTMIND_EMOJIS.map((emoji) => (
           <Pressable key={emoji.token} accessibilityRole="button" accessibilityLabel={`Send ${emoji.label} sticker`} onPress={() => onSelect(emoji.token)}
             style={{ width: "18%", height: 62, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: colors.background }}>
             <AnimatedVastMindEmoji source={emoji.source} token={emoji.token} label={emoji.label} />
             <Text numberOfLines={1} style={{ color: colors.mutedForeground, fontSize: 8, marginTop: 1 }}>{emoji.label}</Text>
           </Pressable>
-        ))}
+        ))}</>}
       </ScrollView>
+      {tab === "premium" ? <Text style={{ color: colors.mutedForeground, fontSize: 9, padding: 8 }}>Animated emoji from Noto Emoji, © Google, licensed under CC BY 4.0.</Text> : null}
     </View>
   );
 }

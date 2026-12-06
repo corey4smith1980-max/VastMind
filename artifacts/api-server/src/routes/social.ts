@@ -2,6 +2,8 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import * as schemas from "@workspace/api-zod";
 import { isValidStickerContent } from "../lib/stickers";
+import { animatedSendAllowed } from "../lib/animated-emoji";
+import { grantPremium, platformAdminIds, revokePremium, userIsPremium } from "../lib/premium";
 import { isValidChosenUsername, needsUsernameChoice, normalizeUsername } from "../lib/usernames";
 import { z } from "zod";
 import { query, transaction, provision, profile, summary, blocked, contacts, canDiscover, canMessage, membership, chatAllowed, conversation, message, community, postAccess, post, channelAccess, channel, updateShape, notify, uuid, assert, HttpError, onlineUsers, toggleFollow, blockMember, type Query, type Row } from "../lib/social";
@@ -124,7 +126,7 @@ async function groupAddition(c:Context,id:string,target:string) {
   if(target!==c.u)await canMessage(c.u,target,c.q);
   await c.q("INSERT INTO chat_members (chat_id,user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",[id,target]);
 }
-route("get","/me","GetMyProfile",async c=>profile(c.user));
+route("get","/me","GetMyProfile",async c=>profile(c.user, c.q));
 route("patch","/me","UpdateMyProfile",async c=>{
   const username=c.b.username===undefined?undefined:normalizeUsername(c.b.username);
   if(username!==undefined){
@@ -239,7 +241,11 @@ route("post","/chats/:chatId/messages","SendMessage",async c=>{
   const m=await chatAllowed(c.p.chatId,c.u,c.q);
   if(m.type==="private")for(const target of await c.q("SELECT user_id FROM chat_members WHERE chat_id=$1 AND user_id<>$2",[c.p.chatId,c.u]))await canMessage(c.u,target.user_id,c.q);
   if(c.b.replyToId)assert((await c.q("SELECT id FROM messages WHERE id=$1 AND chat_id=$2",[c.b.replyToId,c.p.chatId])).length,400,"Reply must reference this conversation");
-  if(c.b.type==="sticker")assert(!c.b.mediaId && isValidStickerContent(c.b.content),400,"Stickers must be a supported emoji or VastMind original");
+  if(c.b.type==="sticker"){
+    assert(!c.b.mediaId && isValidStickerContent(c.b.content),400,"Stickers must be a supported emoji or VastMind original");
+    const animated = animatedSendAllowed(c.b.content, await userIsPremium(c.q, c.u));
+    assert(animated !== "deny", 403, "Animated emoji is part of VastMind Premium.");
+  }
   const media=await claimMedia(c.b.mediaId,c.u,"chat",c.p.chatId,c.q);
   const type=media?(media.content_type.startsWith("image/")?"image":media.content_type.startsWith("video/")?"video":"voice"):(c.b.type??"text");
   const [sent]=await c.q("INSERT INTO messages (id,chat_id,sender_id,content,reply_to_id,media_id,type) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *",[uuid(),c.p.chatId,c.u,c.b.content,c.b.replyToId??null,media?.id??null,type]);
@@ -965,5 +971,49 @@ route("patch","/mail/threads/:threadId/archive","SetMailThreadArchived",async c=
     WHERE thread_id=$1 AND user_id=$2 RETURNING archived_at`,[c.p.threadId,c.u,c.b.archived]);
   assert(rows.length,404,"Mail thread not found.");
   return {archived:Boolean(rows[0].archived_at)};
+});
+router.post("/admin/premium", async (req, res) => {
+  if (!platformAdminIds().has(res.locals.user.id)) {
+    res.status(403).json({ error: "Administrator access required" });
+    return;
+  }
+  const body = req.body ?? {};
+  const username = typeof body.username === "string" ? body.username.trim().replace(/^@/, "") : "";
+  const userId = typeof body.userId === "string" ? body.userId.trim() : "";
+  const [user] = username
+    ? await query("SELECT id FROM users WHERE lower(username)=lower($1)", [username])
+    : await query("SELECT id FROM users WHERE id=$1", [userId]);
+  if (!user) { res.status(404).json({ error: "Member not found" }); return; }
+  const days = Number(body.days);
+  const expiresAt = typeof body.expiresAt === "string"
+    ? body.expiresAt
+    : Number.isFinite(days) && days > 0
+      ? new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString()
+      : null;
+  try {
+    const premium = await grantPremium(query, user.id, {
+      tier: typeof body.tier === "string" ? body.tier : "premium",
+      source: typeof body.source === "string" ? body.source : "admin",
+      expiresAt,
+    });
+    res.status(200).json({ userId: user.id, premium });
+  } catch {
+    res.status(400).json({ error: "Premium could not be granted" });
+  }
+});
+router.delete("/admin/premium", async (req, res) => {
+  if (!platformAdminIds().has(res.locals.user.id)) {
+    res.status(403).json({ error: "Administrator access required" });
+    return;
+  }
+  const body = req.body ?? {};
+  const username = typeof body.username === "string" ? body.username.trim().replace(/^@/, "") : "";
+  const userId = typeof body.userId === "string" ? body.userId.trim() : "";
+  const [user] = username
+    ? await query("SELECT id FROM users WHERE lower(username)=lower($1)", [username])
+    : await query("SELECT id FROM users WHERE id=$1", [userId]);
+  if (!user) { res.status(404).json({ error: "Member not found" }); return; }
+  await revokePremium(query, user.id);
+  res.status(200).json({ userId: user.id, premium: null });
 });
 export default router;

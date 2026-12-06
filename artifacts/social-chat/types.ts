@@ -15,6 +15,7 @@ export type Conversation = {
   unread: number;
   online?: boolean;
   verified?: boolean;
+  premium?: boolean;
   messages: Message[];
 };
 

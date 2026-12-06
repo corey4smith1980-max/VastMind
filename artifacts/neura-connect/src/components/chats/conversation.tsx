@@ -30,6 +30,9 @@ import { useCall } from "@/components/calling/call-provider";
 import { MediaPicker, MediaPreview } from "@/components/media-attachment";
 import { AlertsButton } from "@/components/shell/alerts-button";
 import { VASTMIND_STICKERS, vastMindEmojiMotion } from "@/components/chats/emoji-data";
+import { findAnimatedEmoji, helloChoices } from "@/components/chats/animated-emoji";
+import { AnimatedEmojiView } from "@/components/chats/animated-emoji-view";
+import { PremiumName } from "@/components/premium-star";
 import { basePath } from "@/lib/base";
 
 const PAGE = 40;
@@ -43,13 +46,14 @@ function Bubble({ m, mine, showName, others, onReact }: { m: Message; mine: bool
   const readByOthers = m.readBy.filter((id) => id !== m.senderId).length;
   const sticker = m.type === "sticker";
   const vastMindSticker = sticker ? VASTMIND_STICKERS.find((item) => item.token === m.content) : undefined;
+  const animated = sticker ? findAnimatedEmoji(m.content) : undefined;
   return (
     <div className={cn("rise flex gap-2", mine ? "justify-end" : "justify-start")} data-testid={`message-${m.id}`}>
       {!mine && showName ? <UserAvatar id={m.senderId} name={m.senderName} src={m.senderAvatarUrl} size="sm" className="mt-auto" /> : !mine ? <span className="w-8 shrink-0" /> : null}
       <div className={cn("max-w-[78%] rounded-[1.15rem] px-3.5 py-2 shadow-[0_1px_0_hsl(var(--ink)/.06)] sm:max-w-[64%]", sticker ? "border-0 bg-transparent px-1 shadow-none" : mine ? "bubble-mine rounded-br-md" : "bubble-theirs rounded-bl-md border")}>
-        {!mine && showName ? <p className="mb-0.5 text-xs font-semibold text-primary">{m.senderName}</p> : null}
+        {!mine && showName ? <p className="mb-0.5 text-xs font-semibold text-primary"><PremiumName name={m.senderName} premium={m.senderPremium} /></p> : null}
         {m.media ? <MediaPreview media={m.media} /> : null}
-        {vastMindSticker ? <img src={`${basePath}/emojis/vastmind/${vastMindSticker.file}`} alt={vastMindSticker.label}
+        {animated ? <AnimatedEmojiView code={animated.code} label={animated.label} eager className="block h-24 w-24" /> : vastMindSticker ? <img src={`${basePath}/emojis/vastmind/${vastMindSticker.file}`} alt={vastMindSticker.label}
           loading="lazy" decoding="async" className={`h-24 w-24 object-contain vm-premium-emoji vm-emoji-${vastMindEmojiMotion(m.content)}`} /> : (
           <p className={cn("whitespace-pre-wrap break-words leading-snug", sticker ? "text-6xl" : "text-[15px]")}>{sticker ? m.content : m.content.split(/(https?:\/\/[^\s]+)/g).map((part, i) =>
             /^https?:\/\//.test(part) ? <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="underline break-all">{part}</a> : part
@@ -117,6 +121,22 @@ function OlderPage({ chatId, before, meId, others, onCursor, onReact }: { chatId
 }
 
 // ---------- The conversation pane ----------
+function HelloEmpty({ onSend }: { onSend: (token: string) => void }) {
+  const [hello] = useState(() => {
+    const choices = helloChoices();
+    return choices[Math.floor(Math.random() * choices.length)];
+  });
+  return (
+    <div className="mx-auto mt-16 flex max-w-xs flex-col items-center rounded-3xl border bg-card p-6 text-center" data-testid="empty-chat-hello">
+      <button type="button" onClick={() => onSend(`noto:${hello.code}`)} aria-label={`Say hello with ${hello.label}`} className="h-28 w-28">
+        <AnimatedEmojiView code={hello.code} label={hello.label} eager className="block h-28 w-28" />
+      </button>
+      <p className="mt-3 font-display text-xl font-semibold">No messages here yet…</p>
+      <p className="mt-1 text-sm text-muted-foreground">Say hello!</p>
+    </div>
+  );
+}
+
 export function ConversationPane({ chat, onBack }: { chat: Conversation; onBack: () => void }) {
   const [attachment,setAttachment]=useState<MediaAttachment>();
   const me = useMe();
@@ -236,7 +256,7 @@ export function ConversationPane({ chat, onBack }: { chat: Conversation; onBack:
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-secondary text-secondary-foreground"><Users className="h-5 w-5" /></span>
           ) : <UserAvatar id={other?.user.id} name={other?.user.name} src={other?.user.avatarUrl} online={other?.user.online ?? false} />}
           <span className="min-w-0">
-            <span className="block truncate font-display text-lg font-semibold leading-tight">{chatTitle(chat, me.id)}</span>
+            <span className="block truncate font-display text-lg font-semibold leading-tight"><PremiumName name={chatTitle(chat, me.id)} premium={!isGroup && !!other?.user.premium} /></span>
             <span className="block truncate text-xs text-muted-foreground">
               {typers.length ? <span className="text-primary">{typers.map((t) => t.name.split(" ")[0]).join(", ")} typing…</span>
                 : isGroup ? chat.members.map((m) => (m.user.id === me.id ? "You" : m.user.name.split(" ")[0])).join(", ")
@@ -293,10 +313,7 @@ export function ConversationPane({ chat, onBack }: { chat: Conversation; onBack:
             </div>
             {[...older].reverse().map((b) => <OlderPage key={b} chatId={chat.id} before={b} meId={me.id} others={others} onCursor={onCursor} onReact={onReact} />)}
             {latestItems.length === 0 ? (
-              <div className="mx-auto mt-16 max-w-xs rounded-3xl border bg-card p-6 text-center">
-                <p className="font-display text-xl font-semibold">The line is open.</p>
-                <p className="mt-1 text-sm text-muted-foreground">Send the first message — {isGroup ? "everyone in the group will see it" : `${other?.user.name.split(" ")[0] ?? "they"}'ll get it right away`}.</p>
-              </div>
+              <HelloEmpty onSend={sendSticker} />
             ) : <MessageRun items={latestItems} meId={me.id} others={others} onReact={onReact} />}
             {send.isPending ? (
               <div className="mt-2 flex justify-end"><div className="bubble-mine max-w-[64%] rounded-[1.15rem] rounded-br-md px-3.5 py-2 opacity-70"><p className="whitespace-pre-wrap text-[15px]">{send.variables?.data.content}</p><Clock className="ml-auto mt-1 h-3 w-3" aria-label="Sending" /></div></div>

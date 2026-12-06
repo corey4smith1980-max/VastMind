@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { getGetCreatorQueryKey, getListPostCommentsQueryKey, useAddPostComment, useListPostComments, useTogglePostReaction, useToggleUserFollow, type Post } from '@workspace/api-client-react';
 import { useColors } from '@/hooks/useColors';
+import { PremiumStar } from '@/components/PremiumStar';
 import { useAppStore } from '@/state/AppStore';
 import { ContentProducts } from '@/components/commerce/ContentProducts';
 import { PostEntry } from '@/components/PostEntry';
@@ -178,7 +179,7 @@ export function ReelItem({ post, active, near, height, bottomInset }: { post: Po
     <View style={[s.meta, { paddingBottom: bottomInset + 18 }]} pointerEvents="box-none">
       <View style={s.row}>
         <Pressable accessibilityRole="link" accessibilityLabel={`Open ${post.author.name}'s profile`} onPress={openCreator} style={{ flexShrink: 1 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={s.name} numberOfLines={1}>{post.author.name}</Text>{post.author.verifiedBadge ? <Feather name="check-circle" size={13} color={colors.primary} /> : null}</View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={s.name} numberOfLines={1}>{post.author.name}</Text>{post.author.premium ? <PremiumStar size={12} /> : null}{post.author.verifiedBadge ? <Feather name="check-circle" size={13} color={colors.primary} /> : null}</View>
           <Text style={s.dim}>@{post.author.username}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={following ? `Unfollow ${post.author.name}` : `Follow ${post.author.name}`} disabled={follow.isPending} onPress={() => { setFollowing(f => !f); follow.mutate({ userId: post.author.id }); }} style={[s.pill, following ? null : { backgroundColor: 'rgba(246,239,228,0.16)' }]}>
